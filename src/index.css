@@ -50,6 +50,379 @@ body {
 }
 
 @keyframes fade-slide-in {
+/* Playfair Display: elegant serif used for the puzzle title in the result
+   panel. Must precede the Tailwind import -- @import rules have to come
+   first in the stylesheet. */
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap");
+@import "tailwindcss";
+
+/* Warm, light, single-theme palette (no dark mode) -- a crossword-book
+   aesthetic for an older audience, not a gaming dashboard. Every pairing
+   below is contrast-checked against the surface it's actually used on:
+   navy and navy-soft both clear 5:1+ on ivory/card; navy clears 5.2:1 on
+   gold (so buttons use navy text, not white -- white-on-gold only hits
+   ~2.8:1, which fails). Gold itself is ~2.6:1 on ivory, so it's used for
+   backgrounds/borders/buttons and the logo (exempt as a wordmark under
+   WCAG 1.4.3), never as small running text. */
+@theme {
+  --color-ivory: #faf7ef; /* page background */
+  --color-card: #fffdf8; /* card background, a touch lighter than the page */
+  --color-line: #e7dcc3; /* subtle warm border */
+  --color-navy: #172b3a; /* primary text -- 13.6:1 on ivory */
+  --color-navy-soft: #55697a; /* secondary/muted text -- 5.4:1 on ivory */
+  --color-gold: #c8922e; /* brand/accent -- buttons, borders, selected states, logo */
+  --color-success: #5c7a59; /* muted sage -- correct/won, 4.5:1 on ivory */
+  --color-success-bg: #e7eee4;
+  --color-error: #a15a45; /* muted terracotta -- mistakes/errors, 4.8:1 on ivory */
+  --color-error-bg: #f5e2dc;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-ivory);
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-3px);
+  }
+  40%,
+  60% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-fade-slide-in {
+  animation: fade-slide-in 220ms ease-out both;
+}
+
+.animate-shake {
+  animation: shake 400ms ease-in-out;
+}
+
+/* Header wordmark letters -- same gold gradient and soft lower shadow as
+   the app icon's "I", so the in-app logo and home-screen icon read as one
+   brand. drop-shadow (not text-shadow) because the fill is a clipped
+   background, and text-shadow would paint behind it in the flat color. */
+.wordmark-letter {
+  background: linear-gradient(180deg, #d0ad5e 0%, #b98a33 45%, #93671a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1.5px 0 rgba(110, 80, 30, 0.22));
+}
+
+.game-page {
+  --evergreen: #12392e;
+  --evergreen-dark: #0c2b23;
+  --forest-muted: #52675d;
+  --cranberry: #803744;
+  --cream: #fcf8ed;
+  --paper: #fffcf4;
+  --edge: #e3dbc6;
+  min-height: 100dvh;
+  color: var(--evergreen-dark);
+  background: linear-gradient(180deg, #f1e9d8, var(--cream) 24rem);
+}
+
+.game-header, .game-content { width: min(100% - 2rem, 62rem); margin-inline: auto; }
+.game-header {
+  min-height: 4.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #d5c9b0;
+}
+.game-brand { display: flex; align-items: center; gap: .6rem; font: 700 1.65rem Georgia, serif; }
+.game-nav, .game-footer { display: flex; flex-wrap: wrap; gap: .15rem .6rem; }
+.game-footer { justify-content: flex-end; padding-block: .9rem 1.5rem; }
+.game-intro { padding-block: clamp(1.2rem, 4vw, 2.45rem) 1.15rem; }
+.game-intro > p { font-size: .9rem; font-weight: 650; color: var(--forest-muted); }
+.game-intro h1 {
+  margin-block: .25rem .65rem;
+  font: 700 clamp(1.85rem, 4.8vw, 3.35rem)/1.07 "Playfair Display", Georgia, serif;
+  letter-spacing: -.035em;
+}
+.season-message {
+  display: inline-block;
+  color: var(--cranberry);
+  background: #f7e6e5;
+  border: 1px solid #ecd2d0;
+  padding: .35rem .7rem;
+  border-radius: .55rem;
+  font-weight: 650;
+  font-size: .9rem;
+}
+
+.game-columns { display: grid; align-items: start; gap: 1rem; }
+.game-categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.game-categories > button {
+  position: relative;
+  min-height: 2.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  padding: .35rem .3rem;
+  border: 1px solid #cec5ae;
+  border-radius: .65rem;
+  background: var(--paper);
+  font-weight: 700;
+}
+.game-categories > button:hover { border-color: var(--evergreen); }
+.game-categories > button[aria-pressed="true"] { color: #fffaf0; background: var(--evergreen); border-color: var(--evergreen); }
+.category-status { font-weight: 850; }
+
+.game-board, .daily-scorecard {
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  box-shadow: 0 7px 22px #523b1610;
+  background: var(--paper);
+}
+.game-board { overflow: hidden; }
+.puzzle-prompt {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  padding: 1.2rem .8rem 1rem;
+  color: #fff7e2;
+  background: radial-gradient(ellipse at 50% 0, #285745, transparent 78%), var(--evergreen-dark);
+  text-align: center;
+}
+.puzzle-prompt h2 { font: 700 clamp(1.25rem, 3vw, 1.7rem)/1.2 "Playfair Display", Georgia, serif; }
+.puzzle-prompt p { font-size: .94rem; font-weight: 650; }
+.puzzle-letters { display: flex; justify-content: center; flex-wrap: wrap; gap: .35rem; }
+.puzzle-letters > span {
+  display: grid;
+  place-items: center;
+  min-width: clamp(2.15rem, 6vw, 3.85rem);
+  min-height: clamp(2.45rem, 7vw, 4rem);
+  padding: .2rem .3rem;
+  border: 1px solid #dbc8a4;
+  border-radius: .48rem;
+  color: #224336;
+  background: linear-gradient(#fff9e6, #ebdbb7);
+  box-shadow: 0 3px 0 #b6a075;
+  font: 700 clamp(1.4rem, 4vw, 2.2rem)/1 Georgia, serif;
+}
+.guess-form { padding: .9rem clamp(.8rem, 3vw, 1.5rem) 0; display: grid; gap: .8rem; }
+.guess-fields { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.guess-word, .guess-correct {
+  min-height: 2.75rem;
+  padding: .45rem .35rem;
+  text-align: center;
+  border: 1px solid #a79e84;
+  border-radius: .5rem;
+  font-size: 1rem;
+}
+.guess-word { width: 5.3rem; max-width: 100%; background: #fffef9; }
+.guess-word::placeholder { color: var(--forest-muted); opacity: 1; }
+.guess-correct { color: #174630; background: #e4efe1; font-weight: 700; overflow-wrap: anywhere; }
+.game-primary, .game-secondary, .game-text-button { min-height: 2.75rem; border-radius: .55rem; font-weight: 650; }
+.game-primary { padding: .5rem .85rem; background: var(--evergreen); color: #fffaf0; }
+.game-primary:hover:enabled { background: var(--evergreen-dark); }
+.game-primary:disabled { background: #e8ede7; color: #5b6d62; }
+.game-secondary { padding: .45rem .7rem; border: 1px solid #bdb298; background: var(--paper); }
+.game-secondary:hover { border-color: var(--evergreen); }
+.game-text-button { padding: .35rem .45rem; color: var(--evergreen-dark); text-underline-offset: .2em; }
+.game-text-button:hover { text-decoration: underline; }
+.game-page :focus-visible { outline: 2px solid #a34a55; outline-offset: 3px; }
+.game-help { display: grid; gap: .35rem; padding: .8rem clamp(.8rem, 3vw, 1.5rem); }
+.game-help > .game-text-button { justify-self: start; }
+.game-hint, .reveal-confirm { background: #f4eedf; border-radius: .5rem; padding: .55rem .65rem; margin-bottom: .4rem; }
+.reveal-confirm .game-secondary { margin: .35rem .4rem 0 0; }
+.result-card { text-align: center; padding: 1rem; }
+
+.daily-scorecard { padding: .9rem; }
+.scorecard-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .5rem; }
+.scorecard-heading h2 { font: 700 1.35rem/1.2 "Playfair Display", Georgia, serif; }
+.scorecard-heading > span { font-size: .9rem; color: var(--forest-muted); font-weight: 650; }
+.scorecard-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; margin-block: .7rem; }
+.scorecard-tile {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .55rem .45rem;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  background: #faf4e5;
+  font-weight: 700;
+}
+.scorecard-tile:hover { border-color: var(--evergreen); }
+.scorecard-tile small { display: block; color: var(--forest-muted); font-size: .82rem; font-weight: 550; }
+.scorecard-icon { font-size: 1.1rem; }
+
+@media (min-width: 36rem) {
+  .game-categories { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .puzzle-prompt { padding-block: 1.85rem 1.45rem; }
+}
+@media (min-width: 54rem) {
+  .game-columns { grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); }
+  .scorecard-list { grid-template-columns: 1fr; }
+  .daily-scorecard { padding: 1.05rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in, .animate-fade-slide-in, .animate-shake { animation: none; }
+}
+
+.daily-scorecard textarea { width: 100%; text-align: left; }
+
+.scorecard-meter { display: flex; gap: .3rem; margin-top: .65rem; }
+.scorecard-meter > span { flex: 1; height: .3rem; border-radius: 2rem; background: #e7deca; transition: background-color 160ms ease; }
+.scorecard-meter > [data-status="won"] { background: #36795b; }
+.scorecard-meter > [data-status="lost"] { background: #a3656b; }
+.scorecard-tile { transition: border-color 150ms ease, background-color 150ms ease; }
+.scorecard-tile[aria-pressed="true"] { border-color: var(--evergreen); background: #edf2e8; }
+.scorecard-tile[data-status="won"] small::before { content: '✓ '; }
+.scorecard-tile[data-status="lost"] small::before { content: '× '; }
+.guess-history {
+  margin: .75rem clamp(.8rem, 3vw, 1.5rem) 0;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  padding-inline: .65rem;
+  background: #fbf5e7;
+}
+.guess-history:last-child { margin-bottom: 1rem; }
+.guess-history summary, .ranking-rules summary {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .3rem .6rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.guess-history summary::before, .ranking-rules summary::before { content: '+'; width: .75rem; }
+.guess-history[open] summary::before, .ranking-rules[open] summary::before { content: '−'; }
+.guess-history summary > :last-child { margin-inline-start: auto; font-size: .88rem; color: var(--forest-muted); }
+.guess-history ol { display: grid; gap: .3rem; margin-block: .1rem .65rem; }
+.guess-history li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; }
+.guess-history-tiles { display: flex; flex-wrap: wrap; gap: .2rem; }
+.guess-history-tiles > span {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  background: #e9dfc9;
+  border-radius: .25rem;
+  font-weight: 750;
+}
+.guess-history-tiles > [data-solved="true"] { background: #daeadc; color: #174630; }
+
+.ranking-dialog {
+  width: min(100% - 1.5rem, 35rem);
+  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--paper);
+  color: var(--evergreen-dark);
+  box-shadow: 0 16px 70px #112c2640;
+}
+.ranking-dialog::backdrop { background: #0c2b238c; }
+.ranking-content { padding: clamp(.85rem, 4vw, 1.5rem); }
+.ranking-header { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
+.ranking-header h2 { font: 700 clamp(1.7rem, 5vw, 2.3rem)/1.15 "Playfair Display", Georgia, serif; }
+.ranking-header p, .ranking-player small, .ranking-personal span, .ranking-message, .ranking-rules p { color: var(--forest-muted); }
+.ranking-header p { margin-top: .2rem; }
+.ranking-close { flex: none; width: 2.75rem; height: 2.75rem; border: 1px solid var(--edge); border-radius: .55rem; }
+.ranking-close:hover, .ranking-switch button:hover { border-color: var(--evergreen); }
+.ranking-switch { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: 1rem; }
+.ranking-switch button, .ranking-action {
+  min-height: 2.75rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  font-weight: 700;
+}
+.ranking-switch button { flex: 1 1 auto; background: var(--cream); }
+.ranking-switch [aria-pressed="true"], .ranking-action { color: #fffaf0; background: var(--evergreen); border-color: var(--evergreen); }
+.ranking-callout, .ranking-personal, .ranking-leaders { margin-block: .8rem; border-radius: .7rem; padding: .75rem; }
+.ranking-callout, .ranking-personal { background: #f0eadc; }
+.ranking-callout .ranking-action { margin-top: .55rem; }
+.ranking-personal > * { display: block; }
+.ranking-leaders { background: var(--evergreen-dark); color: #fff7e2; }
+.ranking-leaders h3 { font: 700 1.25rem/1.2 "Playfair Display", Georgia, serif; margin-bottom: .55rem; }
+.ranking-leaders ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: .35rem; }
+.ranking-leaders li { display: grid; align-content: start; gap: .05rem; padding: .45rem .5rem; background: #ffffff16; border-radius: .45rem; overflow-wrap: anywhere; }
+.ranking-leaders li[data-rank="1"] { background: #f3deb1; color: var(--evergreen-dark); }
+.leader-place { font-weight: 800; }
+.ranking-list { display: grid; gap: .3rem; }
+.ranking-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .55rem;
+  border: 1px solid var(--edge);
+  border-radius: .55rem;
+  padding: .3rem .55rem;
+  background: var(--cream);
+}
+.ranking-list [data-me="true"] { border-color: #8ea594; background: #eef4ea; }
+.ranking-position { color: var(--forest-muted); font-weight: 800; min-width: 2.2rem; }
+.ranking-player { flex: 1 1 5rem; min-width: 0; overflow-wrap: anywhere; }
+.ranking-player small { display: block; font-size: .85rem; }
+.ranking-points { white-space: nowrap; }
+.ranking-report { min-height: 2.75rem; min-width: 2.75rem; padding-inline: .25rem; border-radius: .4rem; color: var(--cranberry); overflow-wrap: anywhere; }
+.ranking-message { margin-block: .75rem; }
+.ranking-rules { margin-top: .6rem; }
+.ranking-rules p { padding-bottom: .4rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scorecard-meter > span, .scorecard-tile { transition: none; }
+}
+
+.ranking-fallback-backdrop { position: fixed; inset: 0; z-index: 49; background: #0c2b238c; }
+.ranking-fallback { position: fixed; inset: 0; z-index: 50; height: fit-content; max-height: calc(100vh - 2rem); }
   from {
     opacity: 0;
     transform: translateY(-4px);
