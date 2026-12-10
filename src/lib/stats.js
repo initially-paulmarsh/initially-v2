@@ -50,10 +50,10 @@ function previousDateString(dateStr) {
 // synchronously (so the caller can reflect the new numbers immediately) and,
 // when signed in, fires off best-effort Supabase writes without blocking on
 // them — a failed/offline sync shouldn't stall the result screen.
-export function recordCompletion({ category, won, guessesUsed, dailyPuzzleId, userId }) {
-  const puzzleDate = getUkDateString()
+export function recordCompletion({ category, won, guessesUsed, dailyPuzzleId, userId, puzzleDate = getUkDateString() }) {
   const stats = getAllLocalStats()
   const current = stats[category]
+  if (current.last_played_date >= puzzleDate) return current
 
   // A win only extends the streak if the player's last recorded play was
   // yesterday (by UK calendar date) or this is their first-ever play for

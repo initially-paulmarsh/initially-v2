@@ -5,9 +5,7 @@ export const CATEGORIES = ['movie', 'proverb', 'song', 'book']
 
 // Fetches today's puzzle for every category, keyed to the current UK
 // calendar date, so all players worldwide see the same daily set.
-export async function fetchTodaysPuzzles() {
-  const puzzleDate = getUkDateString()
-
+export async function fetchTodaysPuzzles(puzzleDate = getUkDateString()) {
   const { data, error } = await supabase
     .from('daily_puzzles')
     .select('id, category, is_free, puzzle:puzzles(*)')

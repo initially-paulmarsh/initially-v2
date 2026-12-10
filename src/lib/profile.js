@@ -115,6 +115,10 @@ export function setDisplayName(name) {
   return supabase.rpc('set_display_name', { new_name: name })
 }
 
+export function fetchAllTimeLeaderboard() {
+  return supabase.rpc('get_all_time_leaderboard', { max_rows: 50 })
+}
+
 export function fetchLeaderboard() {
   return supabase.rpc('get_leaderboard', { max_rows: 50 })
 }
