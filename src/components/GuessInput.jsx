@@ -5,15 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 // render as static locked cells; only open positions are editable, and only
 // those clear after each submit — the grid persists and improves in place
 // rather than stacking a new row per attempt.
-function GuessInput({ wordCount, lockedWords, onSubmit, disabled }) {
-  const [values, setValues] = useState(() => Array(wordCount).fill(''))
+function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, disabled, attempts }) {
   const [shaking, setShaking] = useState(false)
   const inputRefs = useRef([])
   const shakeTimeout = useRef(null)
-
-  useEffect(() => {
-    setValues(Array(wordCount).fill(''))
-  }, [wordCount])
 
   useEffect(() => () => clearTimeout(shakeTimeout.current), [])
 
@@ -30,18 +25,35 @@ function GuessInput({ wordCount, lockedWords, onSubmit, disabled }) {
   }
 
   function updateValue(index, value) {
-    setValues((prev) => {
-      const next = [...prev]
-      next[index] = value
-      return next
-    })
+    const next = [...values]
+    next[index] = value
+    onDraftChange(next)
+  }
+
+  function handlePaste(e, index) {
+    const words = e.clipboardData.getData('text').trim().split(/\s+/)
+    if (words.length < 2) return
+    const open = openIndices()
+    const targets = words.length === wordCount
+      ? open.map((slot) => [slot, words[slot]])
+      : open.slice(open.indexOf(index), open.indexOf(index) + words.length)
+        .map((slot, position) => [slot, words[position]])
+    e.preventDefault()
+    const next = [...values]
+    for (const [slot, word] of targets) next[slot] = word
+    onDraftChange(next)
+    focusInput(open.find((slot) => !next[slot]) ?? targets.at(-1)?.[0])
   }
 
   function handleKeyDown(e, index) {
     const open = openIndices()
     const pos = open.indexOf(index)
 
-    if (e.key === ' ' || e.key === 'Enter') {
+    if (e.nativeEvent.isComposing) return
+    if (e.key === 'Enter' && open.every((slot) => values[slot].trim())) {
+      e.preventDefault()
+      handleSubmit()
+    } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault()
       if (pos < open.length - 1) {
         focusInput(open[pos + 1])
@@ -63,30 +75,29 @@ function GuessInput({ wordCount, lockedWords, onSubmit, disabled }) {
     const guess = values.map((value, i) => (lockedWords[i] ? lockedWords[i] : value.trim()))
     const stillOpen = onSubmit(guess)
 
-    setValues(Array(wordCount).fill(''))
     if (stillOpen) {
       setShaking(true)
       clearTimeout(shakeTimeout.current)
       shakeTimeout.current = setTimeout(() => setShaking(false), 400)
     }
-    requestAnimationFrame(() => focusInput(openIndices()[0]))
+    if (stillOpen) requestAnimationFrame(() => inputRefs.current.find(Boolean)?.focus())
   }
 
   const canSubmit = !disabled && openIndices().every((i) => values[i].trim())
 
   return (
-    <form onSubmit={handleSubmit} className="mt-8 flex w-full max-w-md flex-col items-center gap-4">
-      {/* Fixed size, wraps to a second line if it doesn't fit -- wrapping
-          is fine here (unlike the letter tiles), and a fixed size is a
-          safer guarantee against overflow than forcing these to shrink. */}
-      <div className={`flex flex-wrap justify-center gap-2 ${shaking ? 'animate-shake' : ''}`}>
+    <form onSubmit={handleSubmit} className="guess-form">
+      <p className="sr-only" role="status">
+        {attempts > 0 ? `Guess ${attempts}. ${lockedWords.filter(Boolean).length} of ${wordCount} words correct.` : ''}
+      </p>
+      <div className={`guess-fields ${shaking ? 'animate-shake' : ''}`}>
         {Array.from({ length: wordCount }, (_, i) =>
           lockedWords[i] ? (
             <div
               key={i}
-              className="animate-pop-in border-success/40 bg-success-bg text-success flex h-12 items-center justify-center rounded-lg border-2 px-3 text-lg font-semibold shadow-sm sm:h-14 sm:rounded-xl sm:px-4 sm:text-lg"
+              className="guess-correct animate-pop-in"
             >
-              {lockedWords[i]}
+              <span className="sr-only">Word {i + 1}, correct: </span>{lockedWords[i]}
             </div>
           ) : (
             <input
@@ -96,10 +107,13 @@ function GuessInput({ wordCount, lockedWords, onSubmit, disabled }) {
               value={values[i]}
               onChange={(e) => updateValue(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(e, i)}
+              onPaste={(e) => handlePaste(e, i)}
+              aria-label={`Word ${i + 1}`}
+              enterKeyHint={i === openIndices().at(-1) ? 'go' : 'next'}
               disabled={disabled}
               placeholder={`Word ${i + 1}`}
               autoComplete="off"
-              className="focus:border-gold text-navy border-line bg-card placeholder:text-navy-soft/60 h-12 w-24 rounded-lg border-2 px-1.5 text-center text-lg transition-colors focus:ring-2 focus:ring-gold/30 focus:outline-none disabled:opacity-50 sm:h-14 sm:w-28 sm:rounded-xl sm:px-2 sm:text-lg"
+              className="guess-word"
             />
           ),
         )}
@@ -107,9 +121,9 @@ function GuessInput({ wordCount, lockedWords, onSubmit, disabled }) {
       <button
         type="submit"
         disabled={!canSubmit}
-        className="bg-gold text-navy min-h-12 rounded-xl px-8 py-2 text-lg font-semibold shadow-sm transition-all hover:enabled:shadow-md hover:enabled:brightness-105 disabled:opacity-40 sm:px-8 sm:py-3 sm:text-lg"
+        className="game-primary w-full"
       >
-        Guess
+        Submit guess
       </button>
     </form>
   )
