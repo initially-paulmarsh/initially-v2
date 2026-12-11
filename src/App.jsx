@@ -10,7 +10,8 @@ import StatsPage from './components/StatsPage'
 import ShareButton from './components/ShareButton'
 import LockedCategoryPanel from './components/LockedCategoryPanel'
 import LeaderboardPage from './components/LeaderboardPage'
-import DailyScorecard from './components/DailyScorecard'
+import DailyResultShare from './components/DailyResultShare'
+import DailyMiniGames from './components/DailyMiniGames'
 import LogoMark from './components/LogoMark'
 import FeedbackModal from './components/FeedbackModal'
 import { CATEGORIES, fetchTodaysPuzzles } from './lib/dailyPuzzle'
@@ -30,10 +31,6 @@ import {
   markNotificationsPrompted,
   rescheduleIfAlreadyGranted,
 } from './lib/notifications'
-
-// Set once the sign-in prompt has auto-opened, so it interrupts at most once
-// per browser rather than re-popping after every puzzle completion.
-const AUTH_PROMPT_KEY = 'initially_auth_prompted'
 
 function makeInitialGameState(puzzles) {
   const state = {}
@@ -63,7 +60,7 @@ function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [notifModalOpen, setNotifModalOpen] = useState(false)
-  const [statsOpen, setStatsOpen] = useState(false)
+  const [statsTab, setStatsTab] = useState(null)
   const [leaderboardOpen, setLeaderboardOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [confirmReveal, setConfirmReveal] = useState(false)
@@ -133,20 +130,6 @@ function App() {
     if (puzzles) saveDailyProgress(puzzleDate, puzzles, gameState, activeCategory)
   }, [puzzleDate, puzzles, gameState, activeCategory])
 
-  // Prompt for sign-in after the player's first puzzle completion (win or
-  // loss) rather than on load, so they get a taste of the game before being
-  // asked for an email — but only once per browser; a persistent header
-  // link covers everyone who dismisses or misses that first prompt.
-  useEffect(() => {
-    if (!puzzles || christmasOpen || session !== null) return
-    if (localStorage.getItem(AUTH_PROMPT_KEY)) return
-    const hasCompletedAny = Object.values(gameState).some((g) => g.status !== 'playing')
-    if (hasCompletedAny) {
-      setAuthModalOpen(true)
-      localStorage.setItem(AUTH_PROMPT_KEY, '1')
-    }
-  }, [gameState, session, puzzles, christmasOpen])
-
   useEffect(() => {
     if (session) {
       setAuthModalOpen(false)
@@ -166,12 +149,8 @@ function App() {
     return () => window.removeEventListener('online', claimInvite)
   }, [session, refreshProfile])
 
-  // Only relevant inside the native iOS shell — offer a daily reminder
-  // opt-in after the player's first puzzle completion, same trigger as the
-  // sign-in prompt above but gated on that one being closed first so the two
-  // never stack. A soft in-app ask (rather than firing the OS permission
-  // dialog immediately) means a "no thanks" here costs nothing, whereas a
-  // real OS denial can only be undone by the player in Settings.
+  // Offer a reminder after the player's first completed puzzle on iOS.
+  // Wait for any sign-in screen the player has opened to close first.
   useEffect(() => {
     if (!isNativePlatform()) return
     if (!puzzles || christmasOpen || authModalOpen) return
@@ -331,6 +310,8 @@ function App() {
   )
 
   const availableCategories = CATEGORIES.filter((category) => puzzles[category])
+  const completedDailySet = availableCategories.length === CATEGORIES.length
+    && availableCategories.every((category) => ['won', 'lost'].includes(gameState[category]?.status))
   const nextCategory = availableCategories.find((category) =>
     category !== activeCategory && !lockedCategories.has(category) && gameState[category]?.status === 'playing',
   )
@@ -357,7 +338,12 @@ function App() {
         <section className="game-intro" aria-labelledby="game-title">
           <p>{dateLabel}</p>
           <h1 id="game-title">The daily initials puzzle</h1>
-          {christmasOpen && <span className="season-message">✦ All four puzzles are free for Christmas</span>}
+          {christmasOpen && (
+            <div className="season-message">
+              <strong>All four daily puzzles are free through 31 January.</strong>
+              <span>Merry Christmas and Happy New Year!</span>
+            </div>
+          )}
         </section>
 
         {!christmasOpen && unspentUnlocks(profile) > 0 && (
@@ -376,7 +362,7 @@ function App() {
           />
         )}
         {notifModalOpen && <NotificationOptIn onClose={() => setNotifModalOpen(false)} />}
-        {statsOpen && <StatsPage profile={profile} onClose={() => setStatsOpen(false)} />}
+        {statsTab && <StatsPage date={puzzleDate} profile={profile} initialTab={statsTab} onClose={() => setStatsTab(null)} />}
         {feedbackOpen && <FeedbackModal session={session} onClose={() => setFeedbackOpen(false)} />}
         {leaderboardOpen && (
           <LeaderboardPage
@@ -391,101 +377,111 @@ function App() {
           />
         )}
 
-        <div className="game-columns">
-          <section ref={puzzleSection} tabIndex={-1} className="min-w-0" aria-label="Daily puzzle">
-            <div className="mb-3">
-              <CategoryTabs
-                categories={availableCategories}
-                active={activeCategory}
-                onSelect={selectCategory}
-                statusByCategory={statusByCategory}
-                lockedCategories={lockedCategories}
+        {session === null && (
+          <div className="rank-invite">
+            <p><strong>See how you rank.</strong> Earn points for puzzles you solve while signed in.</p>
+            <button type="button" className="rank-invite-action" onClick={() => setAuthModalOpen(true)}>
+              Sign in to get ranked
+            </button>
+          </div>
+        )}
+        {session && profile && !profile.display_name && (
+          <div className="rank-invite">
+            <p>Pick a display name to appear on the leaderboard.</p>
+            <button type="button" className="rank-invite-action" onClick={() => setLeaderboardOpen(true)}>
+              Choose your name
+            </button>
+          </div>
+        )}
+
+        <section ref={puzzleSection} tabIndex={-1} className="min-w-0" aria-label="Daily puzzle">
+          <div className="mb-3">
+            <CategoryTabs
+              categories={availableCategories}
+              active={activeCategory}
+              onSelect={selectCategory}
+              statusByCategory={statusByCategory}
+              lockedCategories={lockedCategories}
+            />
+          </div>
+
+          {activePuzzle && activeGame ? (
+            !canPlay ? (
+              <LockedCategoryPanel
+                key={activeCategory}
+                category={activeCategory}
+                session={session}
+                profile={profile}
+                onSignIn={() => setAuthModalOpen(true)}
+                onUnlocked={refreshProfile}
               />
-            </div>
-
-            {activePuzzle && activeGame ? (
-              !canPlay ? (
-                <LockedCategoryPanel
-                  key={activeCategory}
-                  category={activeCategory}
-                  session={session}
-                  profile={profile}
-                  onSignIn={() => setAuthModalOpen(true)}
-                  onUnlocked={refreshProfile}
-                />
-              ) : (
-                <div className="game-board" key={activePuzzle.daily_puzzle_id}>
-                  <PuzzleGrid puzzle={activePuzzle} attempts={activeGame.attempts} status={activeGame.status} />
-
-                  {activeGame.status === 'playing' ? (
-                    <GuessInput
-                      wordCount={activePuzzle.word_count}
-                      lockedWords={activeGame.lockedWords}
-                      onSubmit={handleGuess}
-                      disabled={activeGame.status !== 'playing'}
-                      attempts={activeGame.attempts}
-                      values={activeGame.draft ?? Array(activePuzzle.word_count).fill('')}
-                      onDraftChange={(draft) => setGameState((previous) => ({
-                        ...previous,
-                        [activeCategory]: { ...previous[activeCategory], draft },
-                      }))}
-                    />
-                  ) : (
-                    <ResultPanel
-                      puzzle={activePuzzle}
-                      game={activeGame}
-                      profile={profile}
-                      signedIn={Boolean(session)}
-                      onSignIn={() => setAuthModalOpen(true)}
-                      onNext={nextCategory ? () => selectCategory(nextCategory, true) : null}
-                      nextLabel={nextCategory && CATEGORY_LABEL[nextCategory]}
-                    />
-                  )}
-
-                  {activeGame.guessHistory.length > 0 && (
-                    <GuessHistory history={activeGame.guessHistory} />
-                  )}
-
-                  {activeGame.status === 'playing' && (
-                    <div className="game-help">
-                      <HintPanel
-                        puzzle={activePuzzle}
-                        revealedHints={activeGame.revealedHints}
-                        onReveal={handleRevealHint}
-                      />
-                      {confirmReveal ? (
-                        <div className="reveal-confirm" role="group" aria-label="Confirm reveal">
-                          <p>Reveal the answer and end this puzzle?</p>
-                          <button type="button" onClick={() => setConfirmReveal(false)} className="game-secondary">Keep playing</button>
-                          <button type="button" onClick={handleRevealAnswer} className="game-secondary">Reveal now</button>
-                        </div>
-                      ) : (
-                        <button type="button" onClick={() => setConfirmReveal(true)} className="game-text-button">
-                          Reveal answer
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
             ) : (
-              <p className="text-navy-soft mt-8 text-base">No puzzle available for this category today.</p>
-            )}
+              <div className="game-board" key={activePuzzle.daily_puzzle_id}>
+                <PuzzleGrid puzzle={activePuzzle} attempts={activeGame.attempts} status={activeGame.status} />
 
-          </section>
-          <DailyScorecard
-            key={puzzleDate}
-            date={puzzleDate}
-            categories={availableCategories}
-            gameState={gameState}
-            lockedCategories={lockedCategories}
-            activeCategory={activeCategory}
-            onSelect={(category) => selectCategory(category, true)}
-          />
-        </div>
+                {activeGame.status === 'playing' ? (
+                  <GuessInput
+                    wordCount={activePuzzle.word_count}
+                    lockedWords={activeGame.lockedWords}
+                    onSubmit={handleGuess}
+                    disabled={activeGame.status !== 'playing'}
+                    attempts={activeGame.attempts}
+                    values={activeGame.draft ?? Array(activePuzzle.word_count).fill('')}
+                    onDraftChange={(draft) => setGameState((previous) => ({
+                      ...previous,
+                      [activeCategory]: { ...previous[activeCategory], draft },
+                    }))}
+                  />
+                ) : (
+                  <ResultPanel
+                    puzzle={activePuzzle}
+                    game={activeGame}
+                    profile={profile}
+                    signedIn={Boolean(session)}
+                    onSignIn={() => setAuthModalOpen(true)}
+                    onNext={nextCategory ? () => selectCategory(nextCategory, true) : null}
+                    nextLabel={nextCategory && CATEGORY_LABEL[nextCategory]}
+                  >
+                    {completedDailySet && (
+                      <DailyResultShare date={puzzleDate} categories={availableCategories} gameState={gameState} />
+                    )}
+                  </ResultPanel>
+                )}
+
+                {activeGame.guessHistory.length > 0 && (
+                  <GuessHistory history={activeGame.guessHistory} />
+                )}
+
+                {activeGame.status === 'playing' && (
+                  <div className="game-help">
+                    <HintPanel
+                      puzzle={activePuzzle}
+                      revealedHints={activeGame.revealedHints}
+                      onReveal={handleRevealHint}
+                    />
+                    {confirmReveal ? (
+                      <div className="reveal-confirm" role="group" aria-label="Confirm reveal">
+                        <p>Reveal the answer and end this puzzle?</p>
+                        <button type="button" onClick={() => setConfirmReveal(false)} className="game-secondary">Keep playing</button>
+                        <button type="button" onClick={handleRevealAnswer} className="game-secondary">Reveal now</button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmReveal(true)} className="game-text-button">
+                        Reveal answer
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          ) : (
+            <p className="text-navy-soft mt-8 text-base">No puzzle available for this category today.</p>
+          )}
+        </section>
+        <DailyMiniGames key={puzzleDate} date={puzzleDate} onViewStats={() => setStatsTab('mini-games')} />
         <footer className="game-footer">
           <NavButton onClick={() => setFeedbackOpen(true)}>Feedback</NavButton>
-          <NavButton onClick={() => setStatsOpen(true)}>Stats</NavButton>
+          <NavButton onClick={() => setStatsTab('puzzles')}>Stats</NavButton>
         </footer>
       </main>
     </div>
@@ -521,7 +517,7 @@ function GuessHistory({ history }) {
   )
 }
 
-function ResultPanel({ puzzle, game, profile, signedIn, onSignIn, onNext, nextLabel }) {
+function ResultPanel({ puzzle, game, profile, signedIn, onSignIn, onNext, nextLabel, children }) {
   const won = game.status === 'won'
   const meaning = puzzle.category === 'proverb' ? puzzle.hints?.meaning : null
   const statusLabel = won ? 'Solved!' : 'Answer revealed'
@@ -546,9 +542,11 @@ function ResultPanel({ puzzle, game, profile, signedIn, onSignIn, onNext, nextLa
         <p className="text-navy text-base leading-relaxed">
           {won ? game.resultMessage.message : game.resultMessage.lead}
         </p>
-        <p className="text-navy mt-1 text-base leading-relaxed font-semibold">
-          {won ? game.resultMessage.closer : game.resultMessage.tail}
-        </p>
+        {!onNext && (
+          <p className="text-navy mt-1 text-base leading-relaxed font-semibold">
+            {won ? game.resultMessage.closer : game.resultMessage.tail}
+          </p>
+        )}
       </div>
 
       {onNext && (
@@ -557,7 +555,15 @@ function ResultPanel({ puzzle, game, profile, signedIn, onSignIn, onNext, nextLa
         </button>
       )}
 
-      <ShareButton puzzle={puzzle} game={game} profile={profile} signedIn={signedIn} onSignIn={onSignIn} />
+      {children}
+      {children ? (
+        <details className="individual-result-share">
+          <summary>Share this puzzle</summary>
+          <ShareButton puzzle={puzzle} game={game} profile={profile} signedIn={signedIn} onSignIn={onSignIn} />
+        </details>
+      ) : (
+        <ShareButton puzzle={puzzle} game={game} profile={profile} signedIn={signedIn} onSignIn={onSignIn} />
+      )}
     </div>
   )
 }

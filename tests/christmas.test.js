@@ -5,12 +5,14 @@ import { canPlayCategory } from '../src/lib/access.js'
 import { restoreDailyProgress, saveDailyProgress } from '../src/lib/dailyProgress.js'
 import { getUkDateString } from '../src/lib/ukDate.js'
 
-test('Christmas includes both London date boundaries and ends at New Year', () => {
+test('The holiday offer includes both London date boundaries and runs through January', () => {
   for (const [instant, expected] of [
     ['2026-12-09T23:59:59Z', false],
     ['2026-12-10T00:00:00Z', true],
     ['2026-12-31T23:59:59Z', true],
-    ['2027-01-01T00:00:00Z', false],
+    ['2027-01-01T00:00:00Z', true],
+    ['2027-01-31T23:59:59Z', true],
+    ['2027-02-01T00:00:00Z', false],
   ]) {
     assert.equal(isChristmasDate(getUkDateString(new Date(instant))), expected)
   }

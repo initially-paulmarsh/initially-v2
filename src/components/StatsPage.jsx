@@ -1,14 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CATEGORIES } from '../lib/dailyPuzzle'
 import { getAllLocalStats } from '../lib/stats'
 import { CATEGORY_LABEL, CATEGORY_ICON } from '../lib/categoryTheme'
 import ShareStatsButton from './ShareStatsButton'
+import { MINI_GAME_TITLES } from '../lib/dailyMiniGames'
+import { getMiniGameStats } from '../lib/miniGameStats'
 
-function StatsPage({ profile, onClose }) {
+function StatsPage({ date, initialTab, profile, onClose }) {
   // Snapshot on open rather than a live subscription -- this modal fully
   // remounts each time it's opened, so it always reflects the latest local
   // stats without needing to track updates while it's closed.
   const [stats] = useState(() => getAllLocalStats())
+  const [miniStats] = useState(() => getMiniGameStats(date))
+  const [tab, setTab] = useState(initialTab)
+  const closeButton = useRef(null)
+
+  useEffect(() => {
+    const trigger = document.activeElement
+    closeButton.current?.focus()
+    return () => trigger?.focus()
+  }, [])
 
   return (
     <div
@@ -17,11 +28,18 @@ function StatsPage({ profile, onClose }) {
     >
       <div
         className="bg-card max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-6 shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="your-stats-heading"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose()
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="text-navy text-xl font-bold">Your Stats</h2>
+          <h2 id="your-stats-heading" className="text-navy text-xl font-bold">Your Stats</h2>
           <button
+            ref={closeButton}
             type="button"
             onClick={onClose}
             aria-label="Close"
@@ -31,17 +49,45 @@ function StatsPage({ profile, onClose }) {
           </button>
         </div>
 
-        <div className="mt-4 space-y-4">
-          {CATEGORIES.map((category) => (
-            <CategoryStats key={category} category={category} stats={stats[category]} />
-          ))}
+        <div className="ranking-switch" role="group" aria-label="Stats category">
+          <button type="button" aria-pressed={tab === 'puzzles'} onClick={() => setTab('puzzles')}>Daily puzzles</button>
+          <button type="button" aria-pressed={tab === 'mini-games'} onClick={() => setTab('mini-games')}>Mini-games</button>
         </div>
 
-        <div className="border-line mt-6 border-t pt-4">
-          <ShareStatsButton stats={stats} inviteCode={profile?.invite_code} />
-        </div>
+        {tab === 'mini-games' ? (
+          <div className="space-y-3">
+            <p className="text-navy-soft text-sm">Mini-game stats are saved on this device.</p>
+            {Object.entries(MINI_GAME_TITLES).map(([game, title]) => (
+              <MiniGameStats key={game} title={title} stats={miniStats[game]} />
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="mt-4 space-y-4">
+              {CATEGORIES.map((category) => (
+                <CategoryStats key={category} category={category} stats={stats[category]} />
+              ))}
+            </div>
+            <div className="border-line mt-6 border-t pt-4">
+              <ShareStatsButton stats={stats} inviteCode={profile?.invite_code} />
+            </div>
+          </>
+        )}
       </div>
     </div>
+  )
+}
+
+function MiniGameStats({ title, stats }) {
+  return (
+    <section className="border-line rounded-xl border p-4" aria-label={title}>
+      <h3 className="text-navy text-base font-bold">{title}</h3>
+      <dl className="mini-stats-results mt-3">
+        <Stat label="Completed" value={stats.completed} definition />
+        <Stat label="Current streak" value={stats.currentStreak} definition />
+        <Stat label="Best streak" value={stats.bestStreak} definition />
+      </dl>
+    </section>
   )
 }
 
@@ -74,7 +120,15 @@ function CategoryStats({ category, stats }) {
   )
 }
 
-function Stat({ label, value }) {
+function Stat({ label, value, definition }) {
+  if (definition) {
+    return (
+      <div className="mini-stat">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    )
+  }
   return (
     <div>
       <div className="text-navy text-xl font-extrabold">{value}</div>
