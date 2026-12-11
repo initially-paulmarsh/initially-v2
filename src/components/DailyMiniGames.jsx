@@ -22,6 +22,7 @@ function DailyMiniGames({ date }) {
   const [trail] = useState(() => makeInitialsTrail(date))
   const [grid] = useState(() => makeTargetGrid(date))
   const [selectedGame, setSelectedGame] = useState(null)
+  const gamePanel = useRef(null)
   const panelTitle = useRef(null)
   const gameButtons = useRef({})
   const active = GAME_OPTIONS.find(({ id }) => id === selectedGame)
@@ -38,7 +39,9 @@ function DailyMiniGames({ date }) {
   }, [date, progress, trailDone, gridDone])
 
   useEffect(() => {
-    if (selectedGame) panelTitle.current?.focus()
+    if (!selectedGame) return
+    panelTitle.current?.focus({ preventScroll: true })
+    gamePanel.current?.scrollIntoView({ block: 'start' })
   }, [selectedGame])
 
   function updateProgress(update) {
@@ -47,7 +50,9 @@ function DailyMiniGames({ date }) {
 
   function closeGame() {
     setSelectedGame(null)
-    gameButtons.current[selectedGame]?.focus()
+    const button = gameButtons.current[selectedGame]
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'nearest' })
   }
 
   return (
@@ -79,7 +84,7 @@ function DailyMiniGames({ date }) {
         })}
       </div>
       {active && (
-        <div id="mini-game-panel" className={`mini-game-panel mini-game-theme--${active.id}`} role="region" aria-labelledby="mini-game-title" key={active.id}>
+        <div id="mini-game-panel" ref={gamePanel} className={`mini-game-panel mini-game-theme--${active.id}`} role="region" aria-labelledby="mini-game-title" key={active.id}>
           <div className="mini-game-panel-header">
             <h3 id="mini-game-title" ref={panelTitle} tabIndex={-1}>{active.title}</h3>
             <button type="button" className="game-text-button" onClick={closeGame}>Close game</button>
