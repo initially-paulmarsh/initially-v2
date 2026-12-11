@@ -377,23 +377,6 @@ function App() {
           />
         )}
 
-        {session === null && (
-          <div className="rank-invite">
-            <p><strong>See how you rank.</strong> Earn points for puzzles you solve while signed in.</p>
-            <button type="button" className="rank-invite-action" onClick={() => setAuthModalOpen(true)}>
-              Sign in to get ranked
-            </button>
-          </div>
-        )}
-        {session && profile && !profile.display_name && (
-          <div className="rank-invite">
-            <p>Pick a display name to appear on the leaderboard.</p>
-            <button type="button" className="rank-invite-action" onClick={() => setLeaderboardOpen(true)}>
-              Choose your name
-            </button>
-          </div>
-        )}
-
         <section ref={puzzleSection} tabIndex={-1} className="min-w-0" aria-label="Daily puzzle">
           <div className="mb-3">
             <CategoryTabs
@@ -421,10 +404,12 @@ function App() {
 
                 {activeGame.status === 'playing' ? (
                   <GuessInput
+                    initials={activePuzzle.initials.split(' ')}
                     wordCount={activePuzzle.word_count}
                     lockedWords={activeGame.lockedWords}
                     onSubmit={handleGuess}
                     disabled={activeGame.status !== 'playing'}
+                    voiceEnabled={!authModalOpen && !accountOpen && !notifModalOpen && !statsTab && !feedbackOpen && !leaderboardOpen && !confirmReveal}
                     attempts={activeGame.attempts}
                     values={activeGame.draft ?? Array(activePuzzle.word_count).fill('')}
                     onDraftChange={(draft) => setGameState((previous) => ({
@@ -478,7 +463,23 @@ function App() {
             <p className="text-navy-soft mt-8 text-base">No puzzle available for this category today.</p>
           )}
         </section>
-        <DailyMiniGames key={puzzleDate} date={puzzleDate} onViewStats={() => setStatsTab('mini-games')} />
+        {session === null && (
+          <div className="rank-invite">
+            <p><strong>See how you rank.</strong> Earn points for puzzles you solve while signed in.</p>
+            <button type="button" className="rank-invite-action" onClick={() => setAuthModalOpen(true)}>
+              Sign in to get ranked
+            </button>
+          </div>
+        )}
+        {session && profile && !profile.display_name && (
+          <div className="rank-invite">
+            <p>Pick a display name to appear on the leaderboard.</p>
+            <button type="button" className="rank-invite-action" onClick={() => setLeaderboardOpen(true)}>
+              Choose your name
+            </button>
+          </div>
+        )}
+        <DailyMiniGames key={puzzleDate} date={puzzleDate} />
         <footer className="game-footer">
           <NavButton onClick={() => setFeedbackOpen(true)}>Feedback</NavButton>
           <NavButton onClick={() => setStatsTab('puzzles')}>Stats</NavButton>
