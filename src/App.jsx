@@ -399,7 +399,7 @@ function App() {
                 onUnlocked={refreshProfile}
               />
             ) : (
-              <div className="game-board" key={activePuzzle.daily_puzzle_id}>
+              <div className="game-board" data-playing={activeGame.status === 'playing'} key={activePuzzle.daily_puzzle_id}>
                 <PuzzleGrid puzzle={activePuzzle} attempts={activeGame.attempts} status={activeGame.status} />
 
                 {activeGame.status === 'playing' ? (
@@ -431,10 +431,6 @@ function App() {
                       <DailyResultShare date={puzzleDate} categories={availableCategories} gameState={gameState} />
                     )}
                   </ResultPanel>
-                )}
-
-                {activeGame.guessHistory.length > 0 && (
-                  <GuessHistory history={activeGame.guessHistory} />
                 )}
 
                 {activeGame.status === 'playing' && (
@@ -486,35 +482,6 @@ function App() {
         </footer>
       </main>
     </div>
-  )
-}
-
-function GuessHistory({ history }) {
-  const latest = history.at(-1)
-  const correct = latest.filter(Boolean).length
-
-  return (
-    <details className="guess-history">
-      <summary>
-        <span>Guess history</span>
-        <span>{correct}/{latest.length} words correct</span>
-      </summary>
-      <ol>
-        {history.map((row, attempt) => (
-          <li key={attempt}>
-            <span>Guess {attempt + 1}</span>
-            <span className="guess-history-tiles">
-              {row.map((solved, word) => (
-                <span key={word} data-solved={solved}>
-                  <span className="sr-only">Word {word + 1}: {solved ? 'correct' : 'unsolved'}</span>
-                  <span aria-hidden="true">{solved ? '✓' : '·'}</span>
-                </span>
-              ))}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </details>
   )
 }
 

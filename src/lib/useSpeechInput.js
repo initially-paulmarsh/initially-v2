@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 const MAX_LISTEN_MS = 15_000
+const START_MS = 5_000
 const FINISH_MS = 5_000
 
 function errorMessage(code) {
@@ -14,6 +15,8 @@ function errorMessage(code) {
       return 'No speech detected. Try again or keep typing.'
     case 'network':
       return 'Voice input lost its connection. Try again or keep typing.'
+    case 'start-timeout':
+      return 'The microphone did not start. Try again or keep typing.'
     default:
       return 'Voice input is unavailable right now. You can keep typing.'
   }
@@ -56,8 +59,8 @@ export function useSpeechInput(enabled) {
     if (!enabled) cancel()
   }, [enabled])
 
-  function finish(session) {
-    release(session, false)
+  function finish(session, abort = false) {
+    release(session, abort)
     setCapture(null)
     const result = session.finalText || (!session.error && session.preview)
     setMessage(result ? session.onResult(result) : errorMessage(session.error || 'no-speech'))
@@ -71,14 +74,13 @@ export function useSpeechInput(enabled) {
     clearTimeout(session.timer)
     session.timer = setTimeout(() => {
       if (sessionRef.current !== session) return
-      finish(session)
-      session.recognition.abort()
+      finish(session, true)
     }, FINISH_MS)
     try {
       session.recognition.stop()
     } catch {
       session.error = 'aborted'
-      finish(session)
+      finish(session, true)
     }
   }
 
@@ -93,12 +95,20 @@ export function useSpeechInput(enabled) {
       recognition.interimResults = true
       recognition.maxAlternatives = 1
 
+      const startListeningTimer = () => {
+        if (session.listening || session.finishing) return
+        session.listening = true
+        clearTimeout(session.timer)
+        session.timer = setTimeout(stop, MAX_LISTEN_MS)
+      }
       recognition.onstart = () => {
         if (sessionRef.current !== session || session.finishing) return
+        startListeningTimer()
         setCapture({ target, phase: 'listening', preview: '' })
       }
       recognition.onresult = ({ results }) => {
         if (sessionRef.current !== session) return
+        startListeningTimer()
         const parts = Array.from(results, (result) => result[0].transcript.trim())
         session.finalText = parts.filter((_, i) => results[i].isFinal).join(' ')
         session.preview = parts.join(' ')
@@ -115,8 +125,10 @@ export function useSpeechInput(enabled) {
 
       setCapture({ target, phase: 'starting', preview: '' })
       session.timer = setTimeout(() => {
-        if (sessionRef.current === session) stop()
-      }, MAX_LISTEN_MS)
+        if (sessionRef.current !== session) return
+        session.error = 'start-timeout'
+        finish(session, true)
+      }, START_MS)
       recognition.start()
     } catch (error) {
       if (sessionRef.current) release(sessionRef.current, false)
