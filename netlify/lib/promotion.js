@@ -7,7 +7,7 @@ function validateDate(value, name) {
 
 export function isChristmasDate(date, {
   CHRISTMAS_START_DATE: start = '2026-12-10',
-  CHRISTMAS_END_DATE: end = '2026-12-31',
+  CHRISTMAS_END_DATE: end = '2027-01-31',
 } = {}) {
   validateDate(start, 'CHRISTMAS_START_DATE')
   validateDate(end, 'CHRISTMAS_END_DATE')
