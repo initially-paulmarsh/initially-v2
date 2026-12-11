@@ -7,7 +7,7 @@ Run `npm ci`, `npm run lint`, `node --test tests/christmas.test.js`, and `npm ru
 ## Web and shared puzzle access
 
 1. In Supabase, verify that production already has the `is_free` column and its original partial unique index. Check the migration on staging first, then run `add_christmas_puzzle_access.sql` in the production SQL Editor before publishing the new scheduled function. The migration alone leaves current access unchanged.
-2. Keep the existing Netlify client and function variables. Optionally set `CHRISTMAS_START_DATE` and `CHRISTMAS_END_DATE` in the Functions scope before deploying. These are inclusive London calendar dates. Their defaults are December 10 and December 31, 2026. A later December release may set the start date to its actual launch date.
+2. Keep the existing Netlify client and function variables. Optionally set `CHRISTMAS_START_DATE` and `CHRISTMAS_END_DATE` in the Functions scope before deploying. These are inclusive London calendar dates. The defaults are 10 December 2026 and 31 January 2027. If a previous deployment explicitly set `CHRISTMAS_END_DATE`, remove that override or update it to `2027-01-31`.
 3. Publish the approved Git commit on Netlify. Run the new `rotate-daily-puzzle` function from the Netlify site’s Functions interface if available, or wait for its next hourly invocation. The updated function applies the promotion to rows already created for the current London day. It does not need a separate data backfill.
 4. Check the function log for four names in `free_categories`. Check the live website and a signed-out installed iPhone app after each has fetched today’s puzzle rows. Reopen the app or refresh the website to trigger a fresh fetch if needed. The installed app should pick up the access change on its next fetch if its version reads `is_free`. The app’s new interface requires a new build.
 5. The first run outside the configured window assigns one free category for that London day. To end the offer early, change the end date to a past date on or after the configured start date and run the current scheduler again. If the promotion starts and must be canceled on that same date, set both dates to a past day and rerun. Keep the new scheduler deployed so it can safely handle dates with several promotional free flags.
@@ -20,7 +20,7 @@ On a Mac with Xcode, use the same approved commit and the production Vite variab
 
 **Christmas promotional text**
 
-All four daily puzzles are free for Christmas through 31 December. Guess movies, songs, books and proverbs from their initials. Four guesses per puzzle.
+All four daily puzzles are free through 31 January. Guess movies, songs, books and proverbs from their initials. Four guesses per puzzle.
 
 Use this version only while the free offer is active.
 
