@@ -17,7 +17,7 @@ const GAME_OPTIONS = [
 ]
 const BOARD_SIZE = 4
 
-function DailyMiniGames({ date, onViewStats }) {
+function DailyMiniGames({ date }) {
   const [progress, setProgress] = useState(() => restoreMiniGameProgress(date))
   const [trail] = useState(() => makeInitialsTrail(date))
   const [grid] = useState(() => makeTargetGrid(date))
@@ -52,10 +52,7 @@ function DailyMiniGames({ date, onViewStats }) {
 
   return (
     <section className="daily-extras" aria-labelledby="mini-games-heading">
-      <div className="daily-extras-heading">
-        <h2 id="mini-games-heading">Play a little more</h2>
-        <button type="button" className="game-text-button" onClick={onViewStats}>Mini-game stats</button>
-      </div>
+      <h2 id="mini-games-heading" className="daily-extras-heading">Play a little more</h2>
       <div className="mini-game-options">
         {GAME_OPTIONS.map(({ id, title, description, tiles }) => {
           const complete = id === 'trail' ? trailDone : gridDone

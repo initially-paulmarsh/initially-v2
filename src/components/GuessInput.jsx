@@ -1,14 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSpeechInput } from '../lib/useSpeechInput'
+import { fillSpokenGuess, spokenWords } from '../lib/voiceGuess'
+
+function MicrophoneIcon({ recording = false }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      {recording
+        ? <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+        : <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3" /></>}
+    </svg>
+  )
+}
 
 // lockedWords: array (length wordCount) of the correct word once that
 // position has been solved, or null while still open. Solved positions
 // render as static locked cells; only open positions are editable, and only
 // those clear after each submit — the grid persists and improves in place
 // rather than stacking a new row per attempt.
-function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, disabled, attempts }) {
+function GuessInput({ initials, wordCount, lockedWords, values, onDraftChange, onSubmit, disabled, voiceEnabled, attempts }) {
   const [shaking, setShaking] = useState(false)
+  const [selectedWord, setSelectedWord] = useState(null)
   const inputRefs = useRef([])
   const shakeTimeout = useRef(null)
+  const voice = useSpeechInput(voiceEnabled && !disabled)
 
   useEffect(() => () => clearTimeout(shakeTimeout.current), [])
 
@@ -24,7 +38,15 @@ function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, d
     inputRefs.current[index]?.focus()
   }
 
+  function selectWord(index) {
+    const target = voice.capture?.target
+    if (typeof target === 'number' && target !== index) voice.cancel()
+    setSelectedWord(index)
+  }
+
   function updateValue(index, value) {
+    voice.cancel()
+    voice.setMessage('')
     const next = [...values]
     next[index] = value
     onDraftChange(next)
@@ -33,6 +55,8 @@ function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, d
   function handlePaste(e, index) {
     const words = e.clipboardData.getData('text').trim().split(/\s+/)
     if (words.length < 2) return
+    voice.cancel()
+    voice.setMessage('')
     const open = openIndices()
     const targets = words.length === wordCount
       ? open.map((slot) => [slot, words[slot]])
@@ -68,11 +92,13 @@ function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, d
 
   function handleSubmit(e) {
     e?.preventDefault()
-    if (disabled) return
+    if (disabled || voice.capture) return
     const open = openIndices()
     if (open.some((i) => !values[i].trim())) return
 
     const guess = values.map((value, i) => (lockedWords[i] ? lockedWords[i] : value.trim()))
+    voice.setMessage('')
+    setSelectedWord(null)
     const stillOpen = onSubmit(guess)
 
     if (stillOpen) {
@@ -83,14 +109,46 @@ function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, d
     if (stillOpen) requestAnimationFrame(() => inputRefs.current.find(Boolean)?.focus())
   }
 
-  const canSubmit = !disabled && openIndices().every((i) => values[i].trim())
+  function speakGuess() {
+    voice.start('guess', (transcript) => {
+      if (!spokenWords(transcript).length) return 'No words were recognised. Try again or keep typing.'
+      const { draft, needsReview } = fillSpokenGuess(transcript, initials, values, lockedWords)
+      onDraftChange(draft)
+      if (draft.some((word, i) => !lockedWords[i] && !word.trim())) {
+        return 'Check the transcript and fill any gaps before submitting.'
+      }
+      return needsReview
+        ? 'The transcript had a different number of words. Check each box before submitting.'
+        : 'Check your guess. Tap any word to fix it before submitting.'
+    })
+  }
+
+  function speakWord(index) {
+    voice.start(index, (transcript) => {
+      const words = spokenWords(transcript)
+      if (words.length !== 1) return 'Say just the selected word, or edit it by typing.'
+      updateValue(index, words[0])
+      return `Word ${index + 1} updated. Check your guess before submitting.`
+    })
+  }
+
+  const open = openIndices()
+  const hasEmptyWord = open.some((i) => !values[i].trim())
+  const canSubmit = !disabled && !voice.capture && !hasEmptyWord
+  const canCorrect = selectedWord !== null && open.includes(selectedWord)
+  const phase = voice.capture?.phase
+  const recordingGuess = voice.capture?.target === 'guess'
+  const recordingWord = canCorrect && voice.capture?.target === selectedWord
+  const voiceStatus = phase === 'starting' ? 'Starting microphone…'
+    : phase === 'listening' ? (voice.capture.target === 'guess' ? 'Listening for your guess…' : `Listening for word ${voice.capture.target + 1}…`)
+    : phase === 'finishing' ? 'Finishing transcription…' : voice.message
 
   return (
     <form onSubmit={handleSubmit} className="guess-form">
       <p className="sr-only" role="status">
         {attempts > 0 ? `Guess ${attempts}. ${lockedWords.filter(Boolean).length} of ${wordCount} words correct.` : ''}
       </p>
-      <div className={`guess-fields ${shaking ? 'animate-shake' : ''}`}>
+      <div className={`guess-fields ${shaking ? 'animate-shake' : ''}`} role="group" aria-label="Guess words">
         {Array.from({ length: wordCount }, (_, i) =>
           lockedWords[i] ? (
             <div
@@ -105,26 +163,53 @@ function GuessInput({ wordCount, lockedWords, values, onDraftChange, onSubmit, d
               ref={(el) => (inputRefs.current[i] = el)}
               type="text"
               value={values[i]}
+              onFocus={() => selectWord(i)}
+              onClick={() => selectWord(i)}
               onChange={(e) => updateValue(i, e.target.value)}
               onKeyDown={(e) => handleKeyDown(e, i)}
               onPaste={(e) => handlePaste(e, i)}
               aria-label={`Word ${i + 1}`}
-              enterKeyHint={i === openIndices().at(-1) ? 'go' : 'next'}
+              enterKeyHint={i === open.at(-1) ? 'go' : 'next'}
               disabled={disabled}
               placeholder={`Word ${i + 1}`}
               autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               className="guess-word"
+              data-selected={voice.supported && canCorrect && i === selectedWord}
             />
           ),
         )}
       </div>
-      <button
-        type="submit"
-        disabled={!canSubmit}
-        className="game-primary w-full"
-      >
-        Submit guess
-      </button>
+      <div className="guess-actions" data-voice={voice.supported}>
+        {voice.supported && (
+          <div className="guess-voice-controls">
+            <button type="button" className="game-secondary guess-mic" onClick={recordingGuess ? voice.stop : speakGuess}
+              disabled={!voiceEnabled || (recordingGuess ? phase === 'finishing' : !hasEmptyWord || Boolean(voice.capture))}
+              data-recording={recordingGuess}>
+              <MicrophoneIcon recording={recordingGuess} />
+              {recordingGuess ? (phase === 'finishing' ? 'Finishing…' : 'Stop listening') : 'Speak guess'}
+            </button>
+            {canCorrect && (
+              <button type="button" className="game-text-button guess-mic"
+                onClick={recordingWord ? voice.stop : () => speakWord(selectedWord)}
+                disabled={!voiceEnabled || (recordingWord ? phase === 'finishing' : Boolean(voice.capture))}
+                data-recording={recordingWord}>
+                <MicrophoneIcon recording={recordingWord} />
+                {recordingWord ? (phase === 'finishing' ? 'Finishing…' : 'Stop word recording') : `Speak word ${selectedWord + 1}`}
+              </button>
+            )}
+            {voice.capture && <button type="button" className="game-text-button" onClick={voice.cancel}>Cancel</button>}
+          </div>
+        )}
+        <button type="submit" disabled={!canSubmit} className="game-primary guess-submit">Submit guess</button>
+        {voice.supported && (
+          <>
+            <p className="guess-voice-status" role="status">{voiceStatus || (canCorrect ? 'Type or speak the selected word.' : '')}</p>
+            {voice.capture?.preview && <p className="guess-transcript">{voice.capture.preview}</p>}
+          </>
+        )}
+      </div>
     </form>
   )
 }
